@@ -32,6 +32,10 @@ class TestRead:
 
         assert (eureka.city, eureka.state, eureka.state_name) == ("EUREKA", "NV", "NEVADA")
 
+    def test_reads_the_restriction_temperature_of_a_cold_temperature_airport(self, facilities):
+        assert facilities["MSO"].restriction_temperature_c == -11
+        assert facilities["BET"].restriction_temperature_c is None
+
 
 def test_subscription_url_names_the_cycle_by_day_month_and_year():
     """The NASR subscription is published under a date form none of the other sources use."""

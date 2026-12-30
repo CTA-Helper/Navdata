@@ -23,6 +23,8 @@ class AirportRecord:
     city: str | None
     state: str | None
     state_name: str | None
+    # Published for civil airports; NASR leaves it empty for most of the military ones on the list.
+    restriction_temperature_c: int | None
 
 
 def read(path: Path) -> dict[str, AirportRecord]:
@@ -46,6 +48,7 @@ def _record(row: dict[str, str]) -> AirportRecord:
         city=_optional(row["CITY"]),
         state=_optional(row["STATE_CODE"]),
         state_name=_optional(row["STATE_NAME"]),
+        restriction_temperature_c=_celsius(row["CTA"]),
     )
 
 
@@ -58,6 +61,12 @@ def _site_number(value: str) -> str:
     and could not undo — so it is normalized out rather than trusted to stay absent.
     """
     return _text(value).replace("*", "")
+
+
+def _celsius(value: str) -> int | None:
+    """Read a temperature printed with its sign and unit, e.g. ``-16C`` or ``+2C``."""
+    text = _text(value)
+    return int(text.removesuffix("C")) if text else None
 
 
 def _text(value: str) -> str:

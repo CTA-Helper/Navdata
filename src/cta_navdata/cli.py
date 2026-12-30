@@ -11,7 +11,9 @@ from pathlib import Path
 
 from . import airac, cifp, cold_temp, dtpp, merge, nasr, validate
 from .airac import Cycle
+from .cold_temp import ColdTemperatureList
 from .download import fetch_all
+from .nasr import AirportRecord
 from .validate import ValidationError
 
 DATA_FILENAME = "cta-navdata.json.gz"
@@ -44,7 +46,7 @@ def main(argv: list[str] | None = None) -> int:
 
 
 def _generate(cycle: Cycle, cache: Path) -> tuple[dict, set[str]]:
-    """Build the document, and return alongside it every airport the CTA list named."""
+    """Build the document, and return alongside it every airport on the CTA list it must hold."""
     print(
         f"Fetching sources for cycle {cycle} (effective {cycle.effective})...",
         file=sys.stderr,
@@ -65,7 +67,21 @@ def _generate(cycle: Cycle, cache: Path) -> tuple[dict, set[str]]:
     locations = dtpp.locations(sources.dtpp.path)
 
     document = merge.build(cycle, data, facilities, restrictions, charts, locations, sources)
-    return document, {airport.identifier for airport in restrictions.airports}
+    return document, _expected_identifiers(restrictions, facilities)
+
+
+def _expected_identifiers(
+    restrictions: ColdTemperatureList, facilities: dict[str, AirportRecord]
+) -> set[str]:
+    """The airports the CTA list names, less any the FAA has closed since issuing it."""
+    withdrawn = restrictions.withdrawn(facilities)
+    for airport in withdrawn:
+        print(
+            f"Omitting {airport.identifier} ({airport.name}): it is on the cold temperature list, "
+            "but NASR no longer holds it",
+            file=sys.stderr,
+        )
+    return {airport.identifier for airport in restrictions.airports if airport not in withdrawn}
 
 
 def _write(document: dict, output: Path) -> None:

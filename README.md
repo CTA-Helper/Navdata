@@ -137,9 +137,14 @@ Scraping a PDF fails silently: if the table shifts, extraction still returns
 rows, just with the X marks against the wrong segments. So every row is read
 twice — once from the extracted cells and once from the geometry of the X glyphs
 — and the two must agree exactly. Further gates check that the list's validity
-window covers the cycle, that every listed airport survives into the output with
-an elevation, that every approach resolves a FAF and a missed holding altitude,
+window covers the cycle, that every listed airport still in NASR survives into
+the output with an elevation, that every approach resolves a FAF and a missed holding altitude,
 and that the database has not changed size implausibly since last cycle.
+
+The list is reissued less often than the cycle, so it can name an airport the FAA
+has since closed. A civil airport missing from NASR is omitted, and named in the
+log, unless NASR flags an unlisted facility with the same restriction temperature:
+that may be the same airport under a new code, so the run fails instead.
 
 If any gate fails the run publishes nothing and opens an issue with the
 diagnostics attached. Consumers stay on the last good cycle rather than

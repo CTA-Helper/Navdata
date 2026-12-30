@@ -17,6 +17,7 @@ from pathlib import Path
 
 import pdfplumber
 
+from .nasr import AirportRecord
 from .validate import ValidationError
 
 SEGMENT_HEADINGS = ("Initial", "Intermediate", "Final", "Missed")
@@ -66,6 +67,35 @@ class ColdTemperatureList:
 
     def by_identifier(self) -> dict[str, ColdTemperatureAirport]:
         return {airport.identifier: airport for airport in self.airports}
+
+    def withdrawn(self, facilities: dict[str, AirportRecord]) -> tuple[ColdTemperatureAirport, ...]:
+        """The listed airports the FAA has since closed and deleted from NASR.
+
+        The list is reissued less often than the cycle, so it can go on naming an airport that no
+        longer exists. An airport that merely changed codes also vanishes from NASR under its listed
+        one, so an airport is withdrawn only when no facility could be it under another code: none
+        that NASR flags with the same restriction temperature is missing from the list. Military
+        airports are never withdrawn, because NASR flags too few of them to tell.
+        """
+        listed = self.by_identifier().keys()
+        in_nasr = {code for facility in facilities.values() for code in _codes(facility)}
+        unlisted_temperatures = {
+            facility.restriction_temperature_c
+            for facility in facilities.values()
+            if not _codes(facility) & listed
+        }
+        return tuple(
+            airport
+            for airport in self.airports
+            if airport.identifier not in in_nasr
+            and not airport.military
+            and airport.restriction_temperature_c not in unlisted_temperatures
+        )
+
+
+def _codes(facility: AirportRecord) -> set[str]:
+    """Every code the list might name a facility by."""
+    return {code for code in (facility.faa_identifier, facility.icao_identifier) if code}
 
 
 def scrape(path: Path) -> ColdTemperatureList:

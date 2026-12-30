@@ -5,7 +5,7 @@ from datetime import date
 import pdfplumber
 import pytest
 
-from cta_navdata import cold_temp
+from cta_navdata import cold_temp, nasr
 from cta_navdata.validate import ValidationError
 
 from .conftest import FIXTURES
@@ -107,6 +107,51 @@ class TestLayoutGates:
 
         with pytest.raises(ValidationError, match="cannot read row"):
             cold_temp._reject_unreadable_rows(cold_temp._reattach_stray_marks(rows), _page())
+
+
+class TestWithdrawn:
+    """The list is reissued less often than the cycle, so it can name an airport the FAA has closed."""
+
+    def test_an_airport_deleted_from_nasr_is_withdrawn(self):
+        closed = _listed("3I2", -16)
+
+        assert _list(closed, _listed("KMSO", -11)).withdrawn(_facilities(_facility("MSO", "KMSO", -11))) == (
+            closed,
+        )
+
+    def test_an_airport_still_in_nasr_is_not_withdrawn(self):
+        """One that only the CIFP dropped is an omission, whatever code the list names it by."""
+        listed = _list(_listed("3I2", -16), _listed("KMSO", -11))
+
+        assert not listed.withdrawn(_facilities(_facility("3I2", None, None), _facility("MSO", "KMSO", None)))
+
+    def test_an_airport_that_may_have_been_reidentified_is_not_withdrawn(self):
+        """A flagged facility the list does not name may be the missing airport under a new code."""
+        assert not _list(_listed("3I2", -16)).withdrawn(_facilities(_facility("PPV", "KPPV", -16)))
+
+    def test_a_flagged_facility_with_another_temperature_does_not_prevent_a_withdrawal(self):
+        """NASR flags a few Alaskan airports the list never names."""
+        assert _list(_listed("3I2", -16)).withdrawn(_facilities(_facility("HNS", "PAHN", -18)))
+
+    def test_a_military_airport_is_never_withdrawn(self):
+        """NASR publishes no restriction for most of them, so a new code would go unnoticed."""
+        assert not _list(_listed("PASV", -21, military=True)).withdrawn({})
+
+
+def _list(*airports):
+    return cold_temp.ColdTemperatureList(date(2026, 9, 4), None, airports)
+
+
+def _listed(identifier, temperature, *, military=False):
+    return cold_temp.ColdTemperatureAirport(identifier, identifier, temperature, ("Final",), military)
+
+
+def _facility(faa_identifier, icao_identifier, temperature):
+    return nasr.AirportRecord("00001.A", faa_identifier, icao_identifier, None, None, None, temperature)
+
+
+def _facilities(*records):
+    return {record.faa_identifier: record for record in records}
 
 
 def _page():

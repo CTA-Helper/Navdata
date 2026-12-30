@@ -56,8 +56,9 @@ def check(
 ) -> None:
     """Run every gate over a built document, raising ``ValidationError`` on the first failure.
 
-    ``cold_temperature_identifiers`` is every airport the CTA list named, so that one being
-    dropped on the way into the document is caught rather than quietly reducing the count.
+    ``cold_temperature_identifiers`` is every airport the CTA list names that the FAA has not
+    since closed, so that one being dropped on the way into the document is caught rather than
+    quietly reducing the count.
     """
     _check_minimum_counts(document)
     _check_site_numbers(document)
